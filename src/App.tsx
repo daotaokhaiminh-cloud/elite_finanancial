@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-const ORIGINAL_HTML_PATH = '/assets/aistudio/index_OTP_email_2_3aa559e4.html';
+const ORIGINAL_HTML_PATH = '/assets/aistudio/app_merged.html';
 
 export default function App() {
   return (

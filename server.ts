@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
-const RELATIVE_HTML_PATH = path.join('assets', 'aistudio', 'index_OTP_email_2_3aa559e4.html');
+const RELATIVE_HTML_PATH = path.join('assets', 'aistudio', 'app_merged.html');
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
 const DIST_DIR = path.resolve(__dirname, 'dist');
 
