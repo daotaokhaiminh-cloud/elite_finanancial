@@ -13161,7 +13161,7 @@ function openPf(){var u=K.me();if(!u)return;var f=window.formData||{},o=$('km26-
  $('k26-pw').onclick=function(){close();K.openAuth('change');};
  $('k26-lo').onclick=function(){close();var b=$('km24-lo');if(b)b.click();};}
 K.openProfile=openPf;
-D.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('#km24-chip .k24-user,.k26-pfb');if(!t||(e.target.id==='km24-lo'))return;e.preventDefault();e.stopImmediatePropagation();openPf();},true);
+D.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('#km24-chip .k24-user,.k26-pfb');if(!t||(e.target.id==='km24-lo'))return;e.preventDefault();e.stopImmediatePropagation();(K.openProfile||openPf)();},true);
 D.addEventListener('keydown',function(e){if(e.key==='Escape')close();});
 function addBtn(){var c=$('km24-chip');if(!c||c.querySelector('.k26-pfb')||!c.querySelector('.k24-user'))return;var b=D.createElement('button');b.type='button';b.className='k26-pfb';b.textContent='Hồ sơ của tôi';c.insertBefore(b,c.firstChild);}
 setInterval(addBtn,400);
@@ -13719,9 +13719,9 @@ function posOrNull(v){
   var n=numOrNull(v);
   return(n!==null&&n>0)?n:null;
 }
-function collectState(){
-  try{if(typeof saveCurrentStepData==='function')saveCurrentStepData();}catch(e){}
-  var f=window.formData||{};
+function collectState(src){
+  if(!src){try{if(typeof saveCurrentStepData==='function')saveCurrentStepData();}catch(e){}}
+  var f=src||(typeof formData!=="undefined"&&formData)||window.formData||{};
   var sp=f.spouse||{};
   var fields={},tables={};
   function setF(k,v){if(v!==undefined&&v!==null&&String(v).trim()!=='')fields[k]=v}
@@ -13923,12 +13923,10 @@ function notify(msg,bad){
   if(window.KM24&&typeof window.KM24.toast==='function'){window.KM24.toast(msg,bad);return}
   if(bad)console.warn(msg);
 }
-window.exportFilledExcel=function(){
-  if(!window.__kmXlTemplate){notify('Không tìm thấy mẫu Excel chuẩn.',1);return}
-  var state=collectState();
-  var btns=[D.getElementById('exportFilledExcelBtn'),D.getElementById('exportFilledExcelHeaderBtn')].concat([].slice.call(D.querySelectorAll('.km-xl-export-btn')));
-  btns.forEach(function(b){if(b)b.disabled=true});
-  unzipAll(b64ToBytes(window.__kmXlTemplate)).then(function(z){
+window.kmBuildFilledExcel=function(srcForm){
+  if(!window.__kmXlTemplate)return Promise.reject(new Error('Không tìm thấy mẫu Excel chuẩn.'));
+  var state=collectState(srcForm);
+  return unzipAll(b64ToBytes(window.__kmXlTemplate)).then(function(z){
     var dec=new TextDecoder(),enc=new TextEncoder();
     z.order.forEach(function(name){
       if(/^xl\/worksheets\/sheet\d+\.xml$/i.test(name)){
@@ -13939,21 +13937,658 @@ window.exportFilledExcel=function(){
       }
     });
     var zipBytes=buildZip(z.order,z.files);
-    var blob=new Blob([zipBytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    var a=D.createElement('a');
-    a.href=URL.createObjectURL(blob);
-    a.download=safeFileName(state.name);
-    D.body.appendChild(a);
-    a.click();
-    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1200);
+    return{bytes:zipBytes,fileName:safeFileName(state.name),state:state};
+  });
+};
+window.kmDownloadExcelBytes=function(bytes,fileName){
+  var u=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
+  var blob=new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  var a=D.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=fileName||'KHAI_MINH_Excel_Da_Nhap.xlsx';
+  D.body.appendChild(a);
+  a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1200);
+};
+window.exportFilledExcel=function(srcForm){
+  var btns=[D.getElementById('exportFilledExcelBtn'),D.getElementById('exportFilledExcelHeaderBtn')].concat([].slice.call(D.querySelectorAll('.km-xl-export-btn')));
+  if(!srcForm)btns.forEach(function(b){if(b)b.disabled=true});
+  return window.kmBuildFilledExcel(srcForm).then(function(res){
+    window.kmDownloadExcelBytes(res.bytes,res.fileName);
     notify('📗 Đã xuất bảng Excel chuẩn đầy đủ dữ liệu vừa nhập!');
+    return res;
   }).catch(function(err){
     console.error('exportFilledExcel',err);
     notify('Không xuất được file Excel: '+(err&&err.message||err),1);
   }).finally(function(){
-    btns.forEach(function(b){if(b)b.disabled=false});
+    if(!srcForm)btns.forEach(function(b){if(b)b.disabled=false});
   });
 };
+})();
+</script>
+
+<style id="km-my-customers-css">
+/* ===== KM28 — Hồ sơ của tôi: Tab Khách hàng của tôi (Power BI Executive Dashboard) ===== */
+#km26-pf .k26-pf{transition:max-width .25s ease,width .25s ease}
+#km26-pf .k26-pf.k28-wide{max-width:1240px!important;width:96vw!important;max-height:94vh!important;display:flex;flex-direction:column;background:#07122E!important;border:1.5px solid #C9A24B!important;color:#F1F5F9!important}
+#km26-pf .k26-pf.k28-wide .k26-top{padding:18px 24px 16px!important;flex:none;border-bottom:1px solid rgba(201,162,75,.35)}
+.k28-tabs{display:flex;gap:8px;padding:10px 20px;background:#F3EFE4;border-bottom:1px solid #E3DCC8;flex:none}
+#km26-pf .k26-pf.k28-wide .k28-tabs{background:linear-gradient(90deg,#0A1C47,#0D255C);border-bottom:1px solid rgba(201,162,75,.32)}
+.k28-tab{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border-radius:12px;border:1.5px solid #D9D3C2;background:#fff;color:#04183F;font:700 13.5px 'Be Vietnam Pro',sans-serif;cursor:pointer;transition:.18s ease}
+.k28-tab:hover{border-color:#C9A24B;transform:translateY(-1px)}
+.k28-tab.on{background:linear-gradient(135deg,#0B2A66,#04183F);color:#F6E2A3;border-color:#C9A24B;box-shadow:0 8px 18px rgba(4,24,63,.28)}
+#km26-pf .k26-pf.k28-wide .k28-tab{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);color:#CBD5E1}
+#km26-pf .k26-pf.k28-wide .k28-tab.on{background:linear-gradient(135deg,#2563EB,#7C3AED 55%,#DB2777);border-color:#F2C94C;color:#fff;box-shadow:0 8px 22px rgba(124,58,237,.45)}
+.k28-badge{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#F59E0B,#F97316);color:#fff;font:800 11.5px 'IBM Plex Mono',monospace;box-shadow:0 2px 8px rgba(245,158,11,.45)}
+.k28-body{padding:18px 20px 24px;overflow-y:auto;flex:1;background:radial-gradient(900px 420px at 92% -10%,rgba(124,58,237,.24),transparent 60%),radial-gradient(700px 360px at 5% 0%,rgba(14,165,233,.18),transparent 55%),linear-gradient(180deg,#07122E 0%,#0B1B42 100%);color:#F8FAFC}
+/* Power BI Header Banner */
+.k28-hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-radius:16px;background:linear-gradient(135deg,rgba(37,99,235,.22),rgba(124,58,237,.22) 55%,rgba(16,185,129,.18));border:1px solid rgba(242,201,76,.4);margin-bottom:16px}
+.k28-hero h3{margin:0;font:800 19px 'Lora',serif;color:#FDE68A;letter-spacing:-.01em}
+.k28-hero p{margin:3px 0 0;font-size:12.5px;color:#CBD5E1}
+.k28-hero-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* 5 Multi-Color Power BI KPI Tiles */
+.k28-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.k28-kpi{position:relative;overflow:hidden;border-radius:16px;padding:14px 15px;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 12px 26px -8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.32);border:1px solid rgba(255,255,255,.22)}
+.k28-kpi::after{content:"";position:absolute;right:-18px;top:-18px;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.14);pointer-events:none}
+.k28-kpi .ki{font-size:20px;line-height:1;margin-bottom:6px;display:inline-block}
+.k28-kpi small{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:rgba(255,255,255,.9)}
+.k28-kpi b{display:block;font:900 21px 'Manrope','Be Vietnam Pro',sans-serif;color:#fff;margin-top:3px;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px rgba(0,0,0,.28)}
+.k28-kpi em{display:block;font-style:normal;font-size:11px;color:rgba(255,255,255,.86);margin-top:3px}
+/* 3 Power BI Charts Row */
+.k28-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.k28-panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-top:3px solid var(--accent,#F2C94C);border-radius:16px;padding:14px 15px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.k28-panel h4{margin:0 0 11px;font:800 12.5px 'Be Vietnam Pro',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#FDE68A;display:flex;align-items:center;gap:6px}
+/* Donut chart */
+.k28-dn{display:flex;align-items:center;gap:14px}
+.k28-ring{width:92px;height:92px;border-radius:50%;flex:none;display:grid;place-items:center;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.k28-ring::after{content:"";position:absolute;inset:17px;border-radius:50%;background:#0C1E4A}
+.k28-ring span{position:relative;z-index:1;font:900 15px 'Manrope',sans-serif;color:#fff}
+.k28-leg{font-size:12px;display:grid;gap:5px;flex:1}
+.k28-leg div{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#E2E8F0}
+.k28-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;flex:none}
+/* Horizontal income bars */
+.k28-hbar{display:grid;gap:7px}
+.k28-hrow{font-size:11.5px}
+.k28-hrow .t{display:flex;justify-content:space-between;margin-bottom:3px;color:#E2E8F0}
+.k28-hrow .tr{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.k28-hrow .fi{height:100%;border-radius:99px;background:var(--c);transition:width .35s ease}
+/* Vertical age columns */
+.k28-cols{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-items:end;height:104px;padding-top:10px}
+.k28-col{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.k28-col .cv{font:800 11px 'IBM Plex Mono',monospace;color:#F8FAFC}
+.k28-col .cb{width:100%;max-width:34px;border-radius:8px 8px 3px 3px;background:var(--c);min-height:4px;box-shadow:0 4px 12px rgba(0,0,0,.3);transition:height .35s ease}
+.k28-col .cl{font-size:10.5px;color:#CBD5E1;white-space:nowrap}
+/* Toolbar + Bulk Controls */
+.k28-tool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);margin-bottom:12px}
+.k28-tool-l,.k28-tool-r{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.k28-q,.k28-sel{background:#0F2354;border:1px solid rgba(255,255,255,.22);color:#F8FAFC;border-radius:10px;padding:8px 12px;font:500 13px 'Be Vietnam Pro',sans-serif}
+.k28-q{min-width:230px;flex:1}
+.k28-q::placeholder{color:#94A3B8}
+.k28-q:focus,.k28-sel:focus{outline:none;border-color:#F2C94C;box-shadow:0 0 0 3px rgba(242,201,76,.22)}
+.k28-chkall{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.18);color:#F8FAFC;font:700 12.5px 'Be Vietnam Pro',sans-serif;cursor:pointer;user-select:none}
+.k28-chkall input,.k28-cb{width:16px;height:16px;accent-color:#F59E0B;cursor:pointer}
+.k28-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:10px;border:1px solid transparent;font:700 12.5px 'Be Vietnam Pro',sans-serif;cursor:pointer;transition:.16s ease;white-space:nowrap}
+.k28-btn:disabled{opacity:.4;cursor:not-allowed}
+.k28-btn:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
+.k28-btn-gold{background:linear-gradient(135deg,#F8DC7A,#D99B1E);color:#09183A;border-color:#FDE68A}
+.k28-btn-xl{background:linear-gradient(135deg,#059669,#10B981);color:#fff;border-color:#6EE7B7;box-shadow:0 4px 12px rgba(16,185,129,.35)}
+.k28-btn-open{background:linear-gradient(135deg,#2563EB,#3B82F6);color:#fff;border-color:#93C5FD}
+.k28-btn-del{background:linear-gradient(135deg,#DC2626,#EF4444);color:#fff;border-color:#FCA5A5}
+.k28-btn-all{background:rgba(239,68,68,.16);color:#FCA5A5;border-color:rgba(248,113,113,.5)}
+.k28-btn-ghost{background:rgba(255,255,255,.1);color:#F1F5F9;border-color:rgba(255,255,255,.22)}
+/* Inline Delete Confirm Bar */
+.k28-confirm{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;margin-bottom:12px;border-radius:14px;background:linear-gradient(135deg,rgba(220,38,38,.28),rgba(153,27,27,.38));border:1.5px solid #F87171;color:#FEF2F2;font-size:13px}
+.k28-confirm b{color:#FDE68A}
+/* Customer Table */
+.k28-tw{border-radius:16px;overflow:auto;border:1px solid rgba(255,255,255,.15);background:rgba(8,22,58,.85);box-shadow:0 14px 32px rgba(0,0,0,.35)}
+.k28-t{width:100%;border-collapse:collapse;min-width:920px;font-size:13px}
+.k28-t thead th{background:linear-gradient(90deg,#102C70,#1D4ED8 55%,#0E7490);color:#FDE68A;font:800 11px 'Be Vietnam Pro',sans-serif;text-transform:uppercase;letter-spacing:.06em;padding:12px 10px;text-align:left;position:sticky;top:0;z-index:2;border-bottom:2px solid #C9A24B}
+.k28-t tbody td{padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.09);vertical-align:middle;color:#E2E8F0}
+.k28-t tbody tr:hover{background:rgba(59,130,246,.14)}
+.k28-t tbody tr.sel{background:rgba(245,158,11,.16)}
+.k28-cname{display:flex;align-items:center;gap:10px}
+.k28-cav{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;font:800 14px 'Lora',serif;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+.k28-cname b{display:block;color:#fff;font-size:14px}
+.k28-cname small{display:block;color:#94A3B8;font-size:11.5px;margin-top:1px}
+.k28-gd{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font:700 11.5px 'Be Vietnam Pro',sans-serif}
+.k28-gd.m{background:rgba(56,189,248,.18);color:#7DD3FC;border:1px solid rgba(56,189,248,.45)}
+.k28-gd.f{background:rgba(244,114,182,.18);color:#F9A8D4;border:1px solid rgba(244,114,182,.45)}
+.k28-gd.o{background:rgba(167,139,250,.18);color:#DDD6FE;border:1px solid rgba(167,139,250,.45)}
+.k28-mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.k28-fin b{display:block;color:#6EE7B7;font:700 12.5px 'IBM Plex Mono',monospace}
+.k28-fin small{display:block;color:#FDE68A;font:600 11.5px 'IBM Plex Mono',monospace;margin-top:2px}
+.k28-xlbox{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:11px;background:linear-gradient(135deg,rgba(16,185,129,.16),rgba(6,95,70,.24));border:1px solid rgba(110,231,183,.38);min-width:210px}
+.k28-xlinfo{min-width:0}
+.k28-xlinfo b{display:block;font-size:11.5px;color:#A7F3D0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:165px}
+.k28-xlinfo small{display:block;font-size:10.5px;color:#CBD5E1;margin-top:1px}
+.k28-acts{display:flex;gap:6px;flex-wrap:nowrap}
+.k28-empty{text-align:center;padding:42px 18px;color:#CBD5E1}
+.k28-empty span{font-size:44px;display:block;margin-bottom:8px}
+.k28-empty b{display:block;font-size:16px;color:#FDE68A;margin-bottom:4px}
+.k28-quick-tab{margin-top:10px;width:100%;padding:11px 14px;border-radius:12px;border:1.5px solid #C9A24B;background:linear-gradient(135deg,#0B2A66,#2563EB 55%,#0E8A5A);color:#fff;font:700 13.5px 'Be Vietnam Pro',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 20px rgba(11,42,102,.28)}
+.k28-quick-tab:hover{filter:brightness(1.07)}
+@media(max-width:1024px){.k28-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.k28-charts{grid-template-columns:1fr}}
+@media(max-width:640px){.k28-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#km26-pf .k26-pf.k28-wide{width:100vw!important;max-height:98vh!important;border-radius:14px!important}.k28-body{padding:12px}}
+</style>
+<script id="km-my-customers-js">
+/* ===== KM28 — Tự động lưu khách hàng hoàn thành khảo sát & Dashboard Power BI "Khách hàng của tôi" ===== */
+(function(){'use strict';
+var D=document,K=window.KM24;if(!K)return;
+var $=K.$,E=K.E,toast=K.toast;
+var DB_NAME='km_my_customers_v1',STORE='customers',LS_FB='km28_my_customers_fb';
+var isRestoring=false;
+function getLiveForm(){try{if(typeof formData!=='undefined'&&formData)return formData}catch(e){}return window.formData||null}
+
+function ownerKey(){
+  var u=K.me&&K.me();
+  return(u&&u.phone)?String(u.phone).trim():'guest';
+}
+function openDb(){
+  return new Promise(function(resolve,reject){
+    if(!window.indexedDB){reject(new Error('no-idb'));return}
+    var req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=function(ev){
+      var db=ev.target.result;
+      if(!db.objectStoreNames.contains(STORE)){
+        var st=db.createObjectStore(STORE,{keyPath:'id'});
+        st.createIndex('ownerKey','ownerKey',{unique:false});
+      }
+    };
+    req.onsuccess=function(){resolve(req.result)};
+    req.onerror=function(){reject(req.error||new Error('idb-err'))};
+  });
+}
+function lsRead(){
+  try{var a=JSON.parse(localStorage.getItem(LS_FB)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}
+}
+function lsWrite(arr){
+  try{localStorage.setItem(LS_FB,JSON.stringify(arr))}catch(e){}
+}
+function dbList(){
+  var ok=ownerKey();
+  return openDb().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(STORE,'readonly'),st=tx.objectStore(STORE),idx=st.index('ownerKey');
+      var rq=idx.getAll(ok);
+      rq.onsuccess=function(){resolve(rq.result||[])};
+      rq.onerror=function(){reject(rq.error)};
+    });
+  }).catch(function(){
+    return lsRead().filter(function(r){return r.ownerKey===ok});
+  });
+}
+function dbPut(rec){
+  return openDb().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(STORE,'readwrite');
+      tx.objectStore(STORE).put(rec);
+      tx.oncomplete=function(){resolve(rec)};
+      tx.onerror=function(){reject(tx.error)};
+    });
+  }).catch(function(){
+    var arr=lsRead().filter(function(r){return r.id!==rec.id});
+    var slim=Object.assign({},rec,{excelBytes:null});
+    arr.push(slim);lsWrite(arr);return slim;
+  });
+}
+function dbDeleteIds(ids){
+  var idSet={};ids.forEach(function(id){idSet[id]=1});
+  return openDb().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction(STORE,'readwrite'),st=tx.objectStore(STORE);
+      ids.forEach(function(id){st.delete(id)});
+      tx.oncomplete=function(){resolve()};
+      tx.onerror=function(){reject(tx.error)};
+    });
+  }).catch(function(){
+    lsWrite(lsRead().filter(function(r){return !idSet[r.id]}));
+  });
+}
+function fmtMoneyShort(v){
+  var n=Number(v)||0,a=Math.abs(n),s=n<0?'−':'';
+  var f=function(x){return x.toLocaleString('vi-VN',{maximumFractionDigits:1})};
+  if(a>=1e9)return s+f(a/1e9)+' tỷ';
+  if(a>=1e6)return s+f(a/1e6)+' tr';
+  return s+Math.round(a).toLocaleString('vi-VN')+' đ';
+}
+function fmtDateVN(s){
+  if(!s)return'—';
+  var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s));
+  return m?(m[3]+'/'+m[2]+'/'+m[1]):String(s);
+}
+function ageOf(dob){
+  try{if(typeof calculateAge==='function'){var a=calculateAge(dob);if(a!=null&&isFinite(a))return a}}catch(e){}
+  return null;
+}
+function calcMetrics(f){
+  var inc=Number(f.income)||0;
+  if(!inc){
+    inc=(Number(f.mainIncomeAmount)||0)+(Array.isArray(f.extraIncomes)?f.extraIncomes.reduce(function(s,x){return s+(Number(x.amount)||0)},0):0);
+  }
+  var exp=Number(f.expense)||0;
+  var debt=Number(f.debtAmount)||0;
+  if(!debt&&Array.isArray(f.debtItems))debt=f.debtItems.reduce(function(s,x){return s+(Number(x.balance)||0)},0);
+  var ast=0;
+  if(Array.isArray(f.familyAssets)&&f.familyAssets.length){
+    ast=f.familyAssets.reduce(function(s,x){return s+(Number(x.value)||0)},0);
+  }else if(Number(f.existingAssetsOther)>0){
+    ast=Number(f.existingAssetsOther);
+  }
+  if(Array.isArray(f.investments))ast+=f.investments.reduce(function(s,x){return s+(Number(x.amount)||0)},0);
+  var nw=ast>0?(ast-debt):(Number(f.existingAssets)||0);
+  var ins=['existingLife','existingHealth','existingCI','existingHosp','existingAcc','existingOther'].reduce(function(s,k){return s+(Number(f[k])||0)},0);
+  if(!ins&&Array.isArray(f.policies))ins=f.policies.reduce(function(s,x){return s+(Number(x.amount)||0)},0);
+  return{income:inc,expense:exp,totalAsset:ast,totalDebt:debt,netWorth:nw,insTotal:ins};
+}
+function makeStableId(ok,f){
+  var pid=f.profileId?String(f.profileId).trim():'';
+  var nm=String(f.fullName||'').trim().toLowerCase();
+  var db=String(f.dob||'').trim();
+  var ph=String(f.customerPhone||'').replace(/\s+/g,'');
+  return ok+'__'+(pid||(nm+'_'+db+'_'+ph+'_'+Date.now()));
+}
+
+/* ---- Tự động lưu khách hàng & Bảng Excel mẫu khi hoàn thành bấm "Xem Kết Quả Hoạch Định" ---- */
+var lastSaveSig='',lastSaveAt=0;
+function saveCurrentCustomer(manual){
+  try{if(typeof saveCurrentStepData==='function')saveCurrentStepData();}catch(e){}
+  var f=getLiveForm();
+  if(!f||!String(f.fullName||'').trim()){
+    if(manual)toast('Chưa có họ tên khách hàng để lưu.',1);
+    return Promise.resolve(null);
+  }
+  var snap;
+  try{snap=JSON.parse(JSON.stringify(f))}catch(e){return Promise.resolve(null)}
+  var ok=ownerKey();
+  var sig=ok+'|'+JSON.stringify([snap.profileId,snap.fullName,snap.dob,snap.gender,snap.customerPhone,snap.income,snap.expense,snap.debtAmount,snap.existingAssets,snap.maritalStatus,snap.childrenCount,snap.policies&&snap.policies.length,snap.debtItems&&snap.debtItems.length,snap.familyAssets&&snap.familyAssets.length,snap.goals&&snap.goals.length]);
+  if(!manual&&sig===lastSaveSig&&Date.now()-lastSaveAt<4000)return Promise.resolve(null);
+  lastSaveSig=sig;lastSaveAt=Date.now();
+
+  var m=calcMetrics(snap);
+  var recId=makeStableId(ok,snap);
+  var buildP=(typeof window.kmBuildFilledExcel==='function')
+    ?window.kmBuildFilledExcel(snap).catch(function(){return null})
+    :Promise.resolve(null);
+
+  return Promise.all([dbList(),buildP]).then(function(pair){
+    var existing=pair[0],xl=pair[1];
+    // Nếu trùng đúng profileId hoặc trùng (tên + ngày sinh + SĐT) thì cập nhật bản mới nhất; khách khác tạo bản ghi mới
+    var found=existing.find(function(r){
+      if(r.id===recId)return true;
+      return String(r.fullName||'').trim().toLowerCase()===String(snap.fullName||'').trim().toLowerCase()
+        &&String(r.dob||'')===String(snap.dob||'')
+        &&String(r.customerPhone||'').replace(/\s+/g,'')===String(snap.customerPhone||'').replace(/\s+/g,'');
+    });
+    var nowIso=new Date().toISOString();
+    var rec={
+      id:found?found.id:recId,
+      ownerKey:ok,
+      profileId:snap.profileId||'',
+      fullName:String(snap.fullName||'').trim(),
+      dob:snap.dob||'',
+      gender:snap.gender||'',
+      customerPhone:String(snap.customerPhone||'').trim(),
+      occupation:snap.occupation||'',
+      maritalStatus:snap.maritalStatus||'',
+      income:m.income,
+      expense:m.expense,
+      netWorth:m.netWorth,
+      totalAsset:m.totalAsset,
+      totalDebt:m.totalDebt,
+      insTotal:m.insTotal,
+      savedAt:found?found.savedAt:nowIso,
+      updatedAt:nowIso,
+      excelFileName:xl?xl.fileName:('KHAI_MINH_Excel_'+String(snap.fullName||'Khach').replace(/\s+/g,'_')+'.xlsx'),
+      excelSize:xl&&xl.bytes?xl.bytes.length:0,
+      excelBytes:xl&&xl.bytes?xl.bytes:null,
+      formData:snap
+    };
+    return dbPut(rec).then(function(){
+      refreshCountBadge();
+      if(toast)toast('💾 Đã lưu khách hàng "'+rec.fullName+'" & Bảng Excel vào Khách hàng của tôi');
+      return rec;
+    });
+  });
+}
+
+// Hook vào showResultLoadingThenGenerate & generateResults khi người dùng bấm "Xem Kết Quả Hoạch Định"
+function hookAutoSave(){
+  if(typeof window.showResultLoadingThenGenerate==='function'&&!window.showResultLoadingThenGenerate.__km28){
+    var origShow=window.showResultLoadingThenGenerate;
+    window.showResultLoadingThenGenerate=function(){
+      saveCurrentCustomer(false);
+      return origShow.apply(this,arguments);
+    };
+    window.showResultLoadingThenGenerate.__km28=true;
+  }
+  if(typeof window.generateResults==='function'&&!window.generateResults.__km28){
+    var origGen=window.generateResults;
+    window.generateResults=function(){
+      var r=origGen.apply(this,arguments);
+      // Chỉ tự lưu nếu đang thực sự hiển thị kết quả và có họ tên + ngày sinh hợp lệ
+      var rc=$('resultContainer');
+      var lf=getLiveForm();if(!isRestoring&&rc&&!rc.classList.contains('hidden')&&lf&&lf.fullName&&lf.dob){
+        saveCurrentCustomer(false);
+      }
+      return r;
+    };
+    window.generateResults.__km28=true;
+  }
+}
+
+/* ---- State & UI cho Modal "Hồ sơ của tôi" + Tab Power BI "Khách hàng của tôi" ---- */
+var ST={tab:'profile',rows:[],q:'',gender:'all',sort:'newest',sel:{},confirm:null};
+var cachedCount=0;
+
+function refreshCountBadge(){
+  dbList().then(function(list){
+    cachedCount=list.length;
+    var b=$('k28-tab-cnt');if(b)b.textContent=cachedCount;
+    var q=$('k28-quick-cnt');if(q)q.textContent=cachedCount;
+  });
+}
+
+function ini(n){return E((n||'?').trim().split(/\s+/).pop().charAt(0).toUpperCase())}
+function pct(u){var a=Date.parse(u.issuedAt),b=Date.parse(u.expiresAt);if(!(b>a))return 0;return Math.max(0,Math.min(100,Math.round((b-Date.now())/(b-a)*100)))}
+function closeModal(){var o=$('km26-pf');if(o)o.classList.remove('on');ST.confirm=null}
+
+function filteredRows(){
+  var q=String(ST.q||'').trim().toLowerCase();
+  var list=ST.rows.filter(function(r){
+    if(ST.gender!=='all'&&r.gender!==ST.gender)return false;
+    if(!q)return true;
+    var hay=[r.fullName,r.customerPhone,r.dob,fmtDateVN(r.dob),r.occupation,r.gender].join(' ').toLowerCase();
+    return hay.indexOf(q)>=0;
+  });
+  list.sort(function(a,b){
+    if(ST.sort==='oldest')return String(a.updatedAt||'').localeCompare(String(b.updatedAt||''));
+    if(ST.sort==='income_desc')return(Number(b.income)||0)-(Number(a.income)||0);
+    if(ST.sort==='name_asc')return String(a.fullName||'').localeCompare(String(b.fullName||''),'vi');
+    return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''));
+  });
+  return list;
+}
+
+function downloadCustomerExcel(rec){
+  if(rec.excelBytes&&rec.excelBytes.byteLength>100&&typeof window.kmDownloadExcelBytes==='function'){
+    window.kmDownloadExcelBytes(rec.excelBytes,rec.excelFileName);
+    toast('📗 Đã tải Bảng Excel của '+rec.fullName);
+    return;
+  }
+  if(typeof window.kmBuildFilledExcel==='function'&&rec.formData){
+    window.kmBuildFilledExcel(rec.formData).then(function(res){
+      window.kmDownloadExcelBytes(res.bytes,rec.excelFileName||res.fileName);
+      toast('📗 Đã tải Bảng Excel của '+rec.fullName);
+    }).catch(function(e){toast('Không xuất được Excel: '+(e&&e.message||e),1)});
+  }else{
+    toast('Không tìm thấy dữ liệu Excel cho khách hàng này.',1);
+  }
+}
+
+function loadCustomerIntoApp(rec){
+  var live=getLiveForm();
+  if(!rec||!rec.formData||!live){toast('Không tìm thấy hồ sơ chi tiết.',1);return}
+  var snap=JSON.parse(JSON.stringify(rec.formData));
+  Object.keys(live).forEach(function(k){delete live[k]});
+  Object.assign(live,snap);
+  try{if(typeof persistFormData==='function')persistFormData();}catch(e){}
+  try{if(typeof switchStcProfileToCurrentCustomer==='function')switchStcProfileToCurrentCustomer();}catch(e){}
+  closeModal();
+  if(typeof window.generateResults==='function'){
+    try{
+      ['refSection','ynghia','thongke','sothuchi','huongdan','faq','kt2027','quizContainer'].forEach(function(id){var el=$(id);if(el)el.classList.add('hidden')});
+      isRestoring=true;try{window.generateResults();}finally{isRestoring=false;}
+      var rc=$('resultContainer');if(rc)rc.scrollIntoView({behavior:'smooth'});
+    }catch(e){}
+  }
+  toast('📂 Đã mở lại hồ sơ hoạch định của '+rec.fullName);
+}
+
+function buildChartsHtml(rows){
+  var total=rows.length;
+  var male=0,female=0,other=0;
+  var incB=[['Dưới 15 tr',0,'linear-gradient(90deg,#38BDF8,#0EA5E9)'],['15 – 30 tr',0,'linear-gradient(90deg,#34D399,#10B981)'],['30 – 50 tr',0,'linear-gradient(90deg,#FBBF24,#F59E0B)'],['50 – 100 tr',0,'linear-gradient(90deg,#A78BFA,#8B5CF6)'],['Trên 100 tr',0,'linear-gradient(90deg,#F472B6,#EC4899)']];
+  var ageB=[['18–29',0,'linear-gradient(180deg,#60A5FA,#2563EB)'],['30–39',0,'linear-gradient(180deg,#34D399,#059669)'],['40–49',0,'linear-gradient(180deg,#FBBF24,#D97706)'],['50–59',0,'linear-gradient(180deg,#C084FC,#7C3AED)'],['60+',0,'linear-gradient(180deg,#F472B6,#DB2777)']];
+
+  rows.forEach(function(r){
+    if(r.gender==='Nam')male++;else if(r.gender==='Nữ')female++;else other++;
+    var inc=Number(r.income)||0;
+    if(inc<15e6)incB[0][1]++;else if(inc<30e6)incB[1][1]++;else if(inc<50e6)incB[2][1]++;else if(inc<100e6)incB[3][1]++;else incB[4][1]++;
+    var a=ageOf(r.dob);
+    if(a!=null){
+      if(a<30)ageB[0][1]++;else if(a<40)ageB[1][1]++;else if(a<50)ageB[2][1]++;else if(a<60)ageB[3][1]++;else ageB[4][1]++;
+    }
+  });
+
+  var pM=total?Math.round(male/total*100):0;
+  var pF=total?Math.round(female/total*100):0;
+  var pO=Math.max(0,100-pM-pF);
+  var ringBg=total
+    ?('conic-gradient(#38BDF8 0 '+pM+'%,#F472B6 '+pM+'% '+(pM+pF)+'%,#A78BFA '+(pM+pF)+'% 100%)')
+    :'#1E3A8A';
+
+  var maxInc=Math.max.apply(null,incB.map(function(x){return x[1]}).concat([1]));
+  var maxAge=Math.max.apply(null,ageB.map(function(x){return x[1]}).concat([1]));
+
+  var c1='<div class="k28-panel" style="--accent:#38BDF8"><h4>🎯 Cơ cấu giới tính</h4><div class="k28-dn"><div class="k28-ring" style="background:'+ringBg+'"><span>'+total+' KH</span></div><div class="k28-leg">'
+    +'<div><span><i class="k28-dot" style="background:#38BDF8"></i>Nam</span><b>'+male+' ('+pM+'%)</b></div>'
+    +'<div><span><i class="k28-dot" style="background:#F472B6"></i>Nữ</span><b>'+female+' ('+pF+'%)</b></div>'
+    +(other?'<div><span><i class="k28-dot" style="background:#A78BFA"></i>Khác</span><b>'+other+' ('+pO+'%)</b></div>':'')
+    +'</div></div></div>';
+
+  var c2='<div class="k28-panel" style="--accent:#10B981"><h4>💵 Phân bổ thu nhập / tháng</h4><div class="k28-hbar">'
+    +incB.map(function(b){return'<div class="k28-hrow"><div class="t"><span>'+b[0]+'</span><b>'+b[1]+' KH</b></div><div class="tr"><div class="fi" style="--c:'+b[2]+';width:'+(b[1]/maxInc*100)+'%"></div></div></div>'}).join('')
+    +'</div></div>';
+
+  var c3='<div class="k28-panel" style="--accent:#F59E0B"><h4>📈 Phân bổ nhóm độ tuổi</h4><div class="k28-cols">'
+    +ageB.map(function(b){var h=Math.max(6,Math.round(b[1]/maxAge*66));return'<div class="k28-col"><span class="cv">'+b[1]+'</span><div class="cb" style="--c:'+b[2]+';height:'+h+'px"></div><span class="cl">'+b[0]+'</span></div>'}).join('')
+    +'</div></div>';
+
+  return'<div class="k28-charts">'+c1+c2+c3+'</div>';
+}
+
+function renderCustomersTab(host){
+  var all=ST.rows,vis=filteredRows();
+  var totalInc=all.reduce(function(s,r){return s+(Number(r.income)||0)},0);
+  var totalNW=all.reduce(function(s,r){return s+(Number(r.netWorth)||0)},0);
+  var totalIns=all.reduce(function(s,r){return s+(Number(r.insTotal)||0)},0);
+  var maleCnt=all.filter(function(r){return r.gender==='Nam'}).length;
+  var femaleCnt=all.filter(function(r){return r.gender==='Nữ'}).length;
+  var selIds=Object.keys(ST.sel).filter(function(id){return ST.sel[id]&&all.some(function(r){return r.id===id})});
+  var allVisChecked=vis.length>0&&vis.every(function(r){return !!ST.sel[r.id]});
+
+  var kpis=[
+    ['👥','Khách hàng đã lưu',all.length+' hồ sơ','Mỗi khách 1 Excel chuẩn','#1D4ED8','#06B6D4'],
+    ['💰','Tổng thu nhập / tháng',fmtMoneyShort(totalInc),all.length?'TB '+fmtMoneyShort(totalInc/all.length)+'/KH':'Chưa có dữ liệu','#047857','#10B981'],
+    ['🏦','Tổng gia sản ròng',fmtMoneyShort(totalNW),all.length?'TB '+fmtMoneyShort(totalNW/all.length)+'/KH':'Chưa có dữ liệu','#6D28D9','#A855F7'],
+    ['🛡️','Tổng bảo vệ hiện có',fmtMoneyShort(totalIns),'Tổng mệnh giá bảo hiểm','#B45309','#F59E0B'],
+    ['⚖️','Tỷ lệ Nam / Nữ',maleCnt+' / '+femaleCnt,all.length?(Math.round(maleCnt/all.length*100)+'% Nam · '+Math.round(femaleCnt/all.length*100)+'% Nữ'):'—','#BE185D','#EC4899']
+  ];
+
+  var confirmHtml='';
+  if(ST.confirm){
+    confirmHtml='<div class="k28-confirm"><div>⚠️ <b>'+E(ST.confirm.label)+'</b> — Thao tác này không thể hoàn tác.</div><div style="display:flex;gap:8px"><button type="button" class="k28-btn k28-btn-del" id="k28-cfm-yes">✅ Xác nhận xóa</button><button type="button" class="k28-btn k28-btn-ghost" id="k28-cfm-no">Hủy</button></div></div>';
+  }
+
+  var rowsHtml=vis.length?vis.map(function(r,idx){
+    var isSel=!!ST.sel[r.id];
+    var a=ageOf(r.dob);
+    var avBg=r.gender==='Nữ'?'linear-gradient(135deg,#EC4899,#8B5CF6)':r.gender==='Nam'?'linear-gradient(135deg,#2563EB,#06B6D4)':'linear-gradient(135deg,#10B981,#0D9488)';
+    var gdCls=r.gender==='Nam'?'m':r.gender==='Nữ'?'f':'o';
+    var gdIco=r.gender==='Nam'?'♂ ':'Nữ'===r.gender?'♀ ':'• ';
+    var kb=r.excelSize?Math.max(1,Math.round(r.excelSize/1024))+' KB':'Excel chuẩn v15';
+    return'<tr class="'+(isSel?'sel':'')+'">'
+      +'<td><input type="checkbox" class="k28-cb" data-id="'+E(r.id)+'"'+(isSel?' checked':'')+'></td>'
+      +'<td class="k28-mono" style="color:#94A3B8;font-weight:700">'+(idx+1)+'</td>'
+      +'<td><div class="k28-cname"><span class="k28-cav" style="background:'+avBg+'">'+ini(r.fullName)+'</span><div><b>'+E(r.fullName)+'</b><small>'+E(r.occupation||'Chưa rõ nghề')+' · Lưu '+E(K.fDT(r.updatedAt))+'</small></div></div></td>'
+      +'<td class="k28-mono"><b>'+E(fmtDateVN(r.dob))+'</b>'+(a!=null?'<br><small style="color:#93C5FD">'+a+' tuổi</small>':'')+'</td>'
+      +'<td><span class="k28-gd '+gdCls+'">'+gdIco+E(r.gender||'—')+'</span></td>'
+      +'<td class="k28-mono" style="font-weight:700;color:#F8FAFC">'+E(r.customerPhone||'—')+'</td>'
+      +'<td class="k28-fin"><b>TN: '+E(fmtMoneyShort(r.income))+'/th</b><small>TSR: '+E(fmtMoneyShort(r.netWorth))+'</small></td>'
+      +'<td><div class="k28-xlbox"><div class="k28-xlinfo" title="'+E(r.excelFileName)+'"><b>📗 '+E(r.excelFileName)+'</b><small>'+E(kb)+'</small></div><button type="button" class="k28-btn k28-btn-xl" data-act="dl" data-id="'+E(r.id)+'">⬇ Tải Excel</button></div></td>'
+      +'<td><div class="k28-acts"><button type="button" class="k28-btn k28-btn-open" data-act="open" data-id="'+E(r.id)+'" title="Mở lại hồ sơ này trên hệ thống">👁 Mở</button><button type="button" class="k28-btn k28-btn-del" data-act="del1" data-id="'+E(r.id)+'" title="Xóa khách hàng này">🗑 Xóa</button></div></td>'
+    +'</tr>';
+  }).join(''):'<tr><td colspan="9"><div class="k28-empty"><span>📊</span><b>'+(all.length?'Không tìm thấy khách hàng phù hợp':'Chưa có khách hàng nào được lưu')+'</b><p>'+(all.length?'Hãy thử từ khóa hoặc bộ lọc khác.':'Khi bạn hoàn thành 5 bước nhập liệu và bấm “Xem Kết Quả Hoạch Định”, toàn bộ thông tin & Bảng Excel mẫu đã nhập sẽ tự động lưu tại đây.')+'</p></div></td></tr>';
+
+  host.innerHTML='<div class="k28-body">'
+    +'<div class="k28-hero"><div><h3>📊 Power BI Executive Dashboard — Khách hàng của tôi</h3><p>Tự động lưu trữ không giới hạn mỗi khi hoàn thành khảo sát &amp; xem hoạch định. Mỗi khách hàng kèm sẵn 1 Bảng Excel mẫu chuẩn đã điền đầy đủ dữ liệu.</p></div>'
+    +'<div class="k28-hero-act"><button type="button" class="k28-btn k28-btn-gold" id="k28-save-now">💾 Lưu khách đang mở</button></div></div>'
+    +'<div class="k28-kpis">'+kpis.map(function(k){return'<div class="k28-kpi" style="--a:'+k[4]+';--b:'+k[5]+'"><span class="ki">'+k[0]+'</span><small>'+k[1]+'</small><b>'+k[2]+'</b><em>'+k[3]+'</em></div>'}).join('')+'</div>'
+    +buildChartsHtml(all)
+    +'<div class="k28-tool">'
+      +'<div class="k28-tool-l">'
+        +'<label class="k28-chkall"><input type="checkbox" id="k28-all"'+(allVisChecked?' checked':'')+'> Chọn tất cả ('+vis.length+')</label>'
+        +'<input type="search" id="k28-q" class="k28-q" placeholder="🔍 Tìm họ tên, SĐT, ngày sinh, nghề nghiệp…" value="'+E(ST.q)+'">'
+        +'<select id="k28-g" class="k28-sel"><option value="all"'+(ST.gender==='all'?' selected':'')+'>Tất cả giới tính</option><option value="Nam"'+(ST.gender==='Nam'?' selected':'')+'>Nam</option><option value="Nữ"'+(ST.gender==='Nữ'?' selected':'')+'>Nữ</option></select>'
+        +'<select id="k28-s" class="k28-sel"><option value="newest"'+(ST.sort==='newest'?' selected':'')+'>Mới lưu nhất</option><option value="oldest"'+(ST.sort==='oldest'?' selected':'')+'>Cũ nhất trước</option><option value="income_desc"'+(ST.sort==='income_desc'?' selected':'')+'>Thu nhập cao → thấp</option><option value="name_asc"'+(ST.sort==='name_asc'?' selected':'')+'>Tên A → Z</option></select>'
+      +'</div>'
+      +'<div class="k28-tool-r">'
+        +'<button type="button" class="k28-btn k28-btn-del" id="k28-del-sel"'+(selIds.length?'':' disabled')+'>🗑 Xóa đã chọn ('+selIds.length+')</button>'
+        +'<button type="button" class="k28-btn k28-btn-all" id="k28-del-all"'+(all.length?'':' disabled')+'>🔥 Xóa tất cả ('+all.length+')</button>'
+      +'</div>'
+    +'</div>'
+    +confirmHtml
+    +'<div class="k28-tw"><table class="k28-t"><thead><tr>'
+      +'<th style="width:36px"></th><th>STT</th><th>Họ và tên</th><th>Ngày sinh</th><th>Giới tính</th><th>Số điện thoại</th><th>Tài chính</th><th>Bảng Excel mẫu đã nhập liệu</th><th>Thao tác</th>'
+    +'</tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
+  +'</div>';
+
+  // Bind events
+  var qEl=$('k28-q');
+  if(qEl)qEl.oninput=function(){ST.q=this.value;var pos=this.selectionStart;renderCustomersTab(host);var nq=$('k28-q');if(nq){nq.focus();try{nq.setSelectionRange(pos,pos)}catch(e){}}};
+  var gEl=$('k28-g');if(gEl)gEl.onchange=function(){ST.gender=this.value;renderCustomersTab(host)};
+  var sEl=$('k28-s');if(sEl)sEl.onchange=function(){ST.sort=this.value;renderCustomersTab(host)};
+  var allEl=$('k28-all');
+  if(allEl)allEl.onchange=function(){
+    var on=this.checked;
+    vis.forEach(function(r){if(on)ST.sel[r.id]=true;else delete ST.sel[r.id]});
+    renderCustomersTab(host);
+  };
+  [].forEach.call(host.querySelectorAll('.k28-cb'),function(cb){
+    cb.onchange=function(){var id=this.getAttribute('data-id');if(this.checked)ST.sel[id]=true;else delete ST.sel[id];renderCustomersTab(host)};
+  });
+  var saveNow=$('k28-save-now');
+  if(saveNow)saveNow.onclick=function(){
+    saveNow.disabled=true;
+    saveCurrentCustomer(true).then(function(){return dbList()}).then(function(list){ST.rows=list;renderCustomersTab(host)});
+  };
+  var delSel=$('k28-del-sel');
+  if(delSel)delSel.onclick=function(){
+    if(!selIds.length)return;
+    ST.confirm={ids:selIds.slice(),label:'Xóa '+selIds.length+' khách hàng đã chọn cùng file Excel đã lưu?'};
+    renderCustomersTab(host);
+  };
+  var delAll=$('k28-del-all');
+  if(delAll)delAll.onclick=function(){
+    if(!all.length)return;
+    ST.confirm={ids:all.map(function(r){return r.id}),label:'Xóa TẤT CẢ '+all.length+' khách hàng đã lưu?'};
+    renderCustomersTab(host);
+  };
+  var cfmYes=$('k28-cfm-yes'),cfmNo=$('k28-cfm-no');
+  if(cfmNo)cfmNo.onclick=function(){ST.confirm=null;renderCustomersTab(host)};
+  if(cfmYes)cfmYes.onclick=function(){
+    var ids=ST.confirm.ids;ST.confirm=null;
+    dbDeleteIds(ids).then(function(){
+      ids.forEach(function(id){delete ST.sel[id]});
+      return dbList();
+    }).then(function(list){
+      ST.rows=list;cachedCount=list.length;
+      var b=$('k28-tab-cnt');if(b)b.textContent=cachedCount;
+      toast('🗑 Đã xóa '+ids.length+' khách hàng khỏi danh sách');
+      renderCustomersTab(host);
+    });
+  };
+  host.onclick=function(ev){
+    var btn=ev.target.closest&&ev.target.closest('[data-act]');
+    if(!btn)return;
+    var act=btn.getAttribute('data-act'),id=btn.getAttribute('data-id');
+    var rec=all.find(function(r){return r.id===id});
+    if(!rec)return;
+    if(act==='dl')downloadCustomerExcel(rec);
+    else if(act==='open')loadCustomerIntoApp(rec);
+    else if(act==='del1'){
+      ST.confirm={ids:[id],label:'Xóa khách hàng "'+rec.fullName+'" và Bảng Excel đã lưu?'};
+      renderCustomersTab(host);
+    }
+  };
+}
+
+function renderProfileTab(host,u){
+  var f=getLiveForm()||{};
+  var cus=f.fullName?'<h4>Hồ sơ khách đang lập</h4><div class="k26-g"><div><small>Họ và tên</small><b>'+E(f.fullName)+'</b></div><div><small>Số điện thoại</small><b>'+E(f.customerPhone||'Chưa nhập')+'</b></div></div>':'';
+  host.innerHTML='<div class="k26-bd">'
+    +'<h4>Hồ sơ của tôi</h4>'
+    +'<div class="k26-g"><div><small>Hình thức</small><b>'+E(u.planLabel||'—')+'</b></div><div><small>Ngày cấp</small><b>'+E(K.fDT(u.issuedAt))+'</b></div><div><small>Hết hạn lúc</small><b>'+E(K.fDT(u.expiresAt))+'</b></div><div><small>Còn hiệu lực</small><b>'+pct(u)+'%</b></div></div>'
+    +'<div class="k26-bar"><i style="width:'+pct(u)+'%"></i></div>'
+    +cus
+    +'<button type="button" class="k28-quick-tab" id="k28-go-cust">📊 Mở Dashboard Khách hàng của tôi (<span id="k28-quick-cnt">'+cachedCount+'</span>)</button>'
+    +'<div class="k26-act"><button type="button" class="k24-btn" id="k26-in">Hộp thư thông báo</button><button type="button" class="k24-btn ghost" id="k26-pw">Đổi mật khẩu (mã OTP gửi về email)</button><button type="button" class="k24-btn ghost" id="k26-lo">Đăng xuất</button></div>'
+  +'</div>';
+  $('k26-in').onclick=function(){closeModal();var t=$('km22-tab');if(t)t.click()};
+  $('k26-pw').onclick=function(){closeModal();K.openAuth('change')};
+  $('k26-lo').onclick=function(){closeModal();var b=$('km24-lo');if(b)b.click()};
+  var goC=$('k28-go-cust');if(goC)goC.onclick=function(){openProfileModal('customers')};
+}
+
+function openProfileModal(initialTab){
+  var u=K.me();if(!u)return;
+  ST.tab=initialTab||'profile';
+  ST.confirm=null;
+  var o=$('km26-pf');
+  if(!o){
+    o=D.createElement('div');o.id='km26-pf';o.className='k26-ov';D.body.appendChild(o);
+    o.addEventListener('click',function(e){if(e.target===o)closeModal()});
+  }
+  function paint(){
+    var wide=ST.tab==='customers';
+    o.innerHTML='<div class="k26-pf'+(wide?' k28-wide':'')+'" role="dialog" aria-label="Hồ sơ của tôi">'
+      +'<button type="button" class="k26-x" id="k26-x" aria-label="Đóng">✕</button>'
+      +'<div class="k26-top"><span class="k26-av">'+ini(u.name)+'</span><div><b>'+E(u.name)+'</b><small>'+E(u.phone||'')+'</small></div></div>'
+      +'<div class="k28-tabs">'
+        +'<button type="button" class="k28-tab'+(ST.tab==='profile'?' on':'')+'" data-k28t="profile">👤 Hồ sơ của tôi</button>'
+        +'<button type="button" class="k28-tab'+(ST.tab==='customers'?' on':'')+'" data-k28t="customers">📊 Khách hàng của tôi <span class="k28-badge" id="k28-tab-cnt">'+cachedCount+'</span></button>'
+      +'</div>'
+      +'<div id="k28-slot"></div>'
+    +'</div>';
+    o.classList.add('on');
+    $('k26-x').onclick=closeModal;
+    [].forEach.call(o.querySelectorAll('[data-k28t]'),function(b){
+      b.onclick=function(){
+        var next=this.getAttribute('data-k28t');
+        if(next===ST.tab)return;
+        ST.tab=next;ST.confirm=null;paint();
+      };
+    });
+    var slot=$('k28-slot');
+    if(ST.tab==='profile'){
+      renderProfileTab(slot,u);
+      dbList().then(function(list){
+        ST.rows=list;cachedCount=list.length;
+        var b=$('k28-tab-cnt');if(b)b.textContent=cachedCount;
+        var q=$('k28-quick-cnt');if(q)q.textContent=cachedCount;
+      });
+    }else{
+      slot.innerHTML='<div class="k28-body"><div class="k28-empty"><span>⏳</span><b>Đang tải danh sách khách hàng…</b></div></div>';
+      dbList().then(function(list){
+        ST.rows=list;cachedCount=list.length;
+        var b=$('k28-tab-cnt');if(b)b.textContent=cachedCount;
+        renderCustomersTab(slot);
+      });
+    }
+  }
+  paint();
+}
+
+K.openProfile=openProfileModal;
+window.kmSaveMyCustomer=saveCurrentCustomer;
+window.kmOpenMyCustomers=function(){openProfileModal('customers')};
+
+function init(){
+  hookAutoSave();
+  refreshCountBadge();
+  setInterval(hookAutoSave,1200);
+}
+if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
 </body>
